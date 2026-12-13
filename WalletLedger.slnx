@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WalletLedger.Api/WalletLedger.Api.csproj" />
+    <Project Path="src/WalletLedger.Domain/WalletLedger.Domain.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WalletLedger.IntegrationTests/WalletLedger.IntegrationTests.csproj" />
+    <Project Path="tests/WalletLedger.UnitTests/WalletLedger.UnitTests.csproj" />
+  </Folder>
+</Solution>

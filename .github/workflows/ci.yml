@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore
+      - name: Format
+        run: dotnet format --verify-no-changes --no-restore
+      - name: Build (warnings are errors)
+        run: dotnet build --no-restore -c Release
+      - name: Unit and integration tests (PostgreSQL via Testcontainers)
+        run: dotnet test --no-build -c Release --collect:"XPlat Code Coverage" --results-directory ./coverage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/**/coverage.cobertura.xml
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start API and PostgreSQL
+        run: docker compose up -d --build --wait
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 30); do curl -fsS http://localhost:8080/health && break; sleep 2; done
+          ID=$(curl -fsS -H 'X-Api-Key: dev-key-change-me' -H 'Content-Type: application/json' \
+            -d '{"ownerId":"ci","currency":"EUR"}' http://localhost:8080/v1/wallets | jq -r .id)
+          curl -fsS -H 'X-Api-Key: dev-key-change-me' -H 'Content-Type: application/json' -H 'Idempotency-Key: ci-1' \
+            -d '{"amount":10}' http://localhost:8080/v1/wallets/$ID/deposits
+          curl -fsS -H 'X-Api-Key: dev-key-change-me' http://localhost:8080/v1/ledger/integrity | jq -e '.balanced == true'
+      - if: always()
+        run: docker compose logs api
